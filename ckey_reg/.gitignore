@@ -1,0 +1,14 @@
+.env
+state.json
+info.json
+keys.txt
+accounts.txt
+logs/
+.camoufox_ws
+_probe.*
+_regprobe*
+_debug.json
+_turnstile.png
+web/_shot_*.png
+__pycache__/
+*.pyc

@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>CKEY Console</title>
+<meta name="description" content="Local control panel for CKEY.VN: batch registration, VPN region rotation, API keys.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23161a1f'/%3E%3Crect x='7' y='20' width='18' height='4' fill='%23f2742b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:oklch(0.97 0.004 250); --surface:oklch(0.995 0.002 250);
+  --fg:oklch(0.2 0.01 250); --muted:oklch(0.48 0.012 250); --faint:oklch(0.62 0.01 250);
+  --line:oklch(0.88 0.006 250); --line-strong:oklch(0.78 0.008 250);
+  --accent:oklch(0.66 0.19 45); --accent-fg:oklch(0.16 0.02 45);
+  --ink:oklch(0.2 0.01 250); --ink-fg:oklch(0.98 0.002 250);
+  --ok:oklch(0.5 0.12 155); --warn:oklch(0.55 0.13 75); --bad:oklch(0.5 0.19 25);
+  --slab:oklch(0.18 0.01 250); --slab-fg:oklch(0.86 0.008 250); --slab-dim:oklch(0.55 0.01 250);
+  --slab-ok:oklch(0.8 0.15 155); --slab-bad:oklch(0.72 0.17 25); --slab-warn:oklch(0.82 0.14 80);
+  --r:2px; --r-lg:4px;
+  --sans:"Schibsted Grotesk","Segoe UI",system-ui,sans-serif;
+  --mono:"Red Hat Mono",Consolas,"Cascadia Mono",ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.7,.2,1); --t:120ms;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:oklch(0.17 0.008 250); --surface:oklch(0.215 0.009 250);
+    --fg:oklch(0.93 0.005 250); --muted:oklch(0.7 0.01 250); --faint:oklch(0.55 0.01 250);
+    --line:oklch(0.3 0.01 250); --line-strong:oklch(0.4 0.012 250);
+    --accent:oklch(0.74 0.16 50); --accent-fg:oklch(0.16 0.02 45);
+    --ink:oklch(0.93 0.005 250); --ink-fg:oklch(0.17 0.008 250);
+    --ok:oklch(0.78 0.13 155); --warn:oklch(0.8 0.12 80); --bad:oklch(0.74 0.15 25);
+    --slab:oklch(0.13 0.008 250);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:400 14px/1.5 var(--sans);
+  min-height:100vh;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:var(--accent);color:var(--accent-fg)}
+.skip{position:absolute;left:-999px;top:0;background:var(--ink);color:var(--ink-fg);padding:8px 12px;z-index:99}
+.skip:focus{left:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.label{font:500 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* header */
+.top{display:flex;align-items:center;gap:20px;padding:0 24px;height:52px;border-bottom:1px solid var(--line);background:var(--surface)}
+.brand{font:600 15px/1 var(--mono);letter-spacing:.02em}
+.brand span{color:var(--muted);font-weight:400}
+.status{display:inline-flex;align-items:center;gap:8px;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.status i{width:8px;height:8px;background:var(--line-strong);display:block}
+.status.run{color:var(--fg)}
+.status.run i{background:var(--accent)}
+.top .sp{flex:1}
+.net{font:400 12px/1 var(--mono);color:var(--muted)}
+.net b{color:var(--fg);font-weight:500}
+.link{font:500 12px/1 var(--mono);color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.link:hover{color:var(--fg)}
+
+/* progress ruler (signature) */
+.ruler{display:flex;align-items:center;gap:16px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--surface)}
+.ruler .track{flex:1;height:14px;position:relative;border-left:1px solid var(--line-strong);border-right:1px solid var(--line-strong);
+  background:linear-gradient(to right,var(--line-strong) 1px,transparent 1px) 0 100%/calc(100% / var(--n,1)) 6px repeat-x}
+.ruler .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);
+  clip-path:inset(0 0 0 0);transition:width var(--t) var(--ease)}
+.ruler .fill::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(to right,var(--surface) 1px,transparent 1px) 0 0/calc(100% / var(--m,1)) 100% repeat-x}
+.ruler .num{font:500 12px/1 var(--mono);min-width:64px;text-align:right}
+
+/* layout */
+.layout{display:grid;grid-template-columns:288px minmax(0,1fr);min-height:calc(100vh - 52px - 35px)}
+@media(max-width:860px){.layout{grid-template-columns:1fr}.rail{border-right:0;border-bottom:1px solid var(--line)}}
+.rail{padding:24px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:20px}
+.rail h2{margin:0;font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font:500 12px/1.2 var(--sans);color:var(--muted)}
+.field .hint{font-size:12px;color:var(--faint)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input[type=number]{width:100%;height:36px;padding:0 10px;background:var(--surface);border:1px solid var(--line-strong);
+  border-radius:var(--r);font:400 14px var(--mono);font-variant-numeric:tabular-nums;transition:border-color var(--t)}
+input[type=number]:hover{border-color:var(--muted)}
+input[type=number]:focus{border-color:var(--fg)}
+
+.toggle{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;background:var(--surface);
+  border:1px solid var(--line-strong);border-radius:var(--r);text-align:left}
+.toggle:hover{border-color:var(--muted)}
+.toggle .box{width:14px;height:14px;border:1px solid var(--fg);display:grid;place-items:center;flex:none}
+.toggle[aria-pressed=true] .box{background:var(--ink)}
+.toggle[aria-pressed=true] .box::after{content:"";width:6px;height:6px;background:var(--ink-fg)}
+.toggle .state{margin-left:auto;font:500 12px var(--mono);color:var(--muted)}
+
+.btn{height:40px;padding:0 16px;border-radius:var(--r);border:1px solid transparent;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;width:100%;
+  transition:background var(--t),border-color var(--t),color var(--t),transform var(--t) var(--ease)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--ink);color:var(--ink-fg)}
+.btn-primary:hover:not(:disabled){background:var(--accent);color:var(--accent-fg)}
+.btn-secondary{background:transparent;border-color:var(--line-strong);color:var(--fg)}
+.btn-secondary:hover:not(:disabled){border-color:var(--fg)}
+.btn-text{height:32px;padding:0;justify-content:flex-start;background:none;color:var(--muted);font-weight:500;
+  text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong)}
+.btn-text:hover{color:var(--fg)}
+.actions{display:flex;flex-direction:column;gap:10px;padding-top:4px;border-top:1px solid var(--line);padding-top:20px}
+
+/* content */
+.content{min-width:0;display:flex;flex-direction:column}
+.ledger{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);background:var(--surface)}
+@media(max-width:700px){.ledger{grid-template-columns:repeat(2,1fr)}}
+.stat{padding:16px 24px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.stat:last-child{border-right:0}
+.stat .v{font:500 32px/1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat.bad.nz .v{color:var(--bad)}
+
+.tabs{display:flex;gap:24px;padding:0 24px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;padding:14px 0 12px;color:var(--muted);font-weight:500;border-bottom:2px solid transparent;
+  margin-bottom:-1px;transition:color var(--t)}
+.tab:hover{color:var(--fg)}
+.tab[aria-selected=true]{color:var(--fg);border-bottom-color:var(--fg)}
+.tab .n{font:400 11px var(--mono);color:var(--faint);margin-left:6px}
+.panel{display:none;padding:24px;flex:1;min-width:0}
+.panel.on{display:block}
+
+/* console slab */
+.console{background:var(--slab);color:var(--slab-fg);border-radius:var(--r-lg);height:max(420px,calc(100vh - 360px));
+  overflow:auto;padding:12px 0;font:400 12.5px/1.7 var(--mono);scrollbar-width:thin}
+.ln{display:grid;grid-template-columns:72px 1fr;gap:0 12px;padding:0 16px}
+.ln:hover{background:oklch(1 0 0 / .04)}
+.ln .ts{color:var(--slab-dim);text-align:right}
+.ln .tx{white-space:pre-wrap;word-break:break-word}
+.ln.t .tx{color:var(--slab-dim)}
+.ln.ok .tx{color:var(--slab-ok)} .ln.bad .tx{color:var(--slab-bad)} .ln.warn .tx{color:var(--slab-warn)}
+.console:empty::before{content:"Chưa có log. Bấm Bắt đầu.";display:block;padding:0 16px;color:var(--slab-dim)}
+
+/* tables */
+.tablewrap{border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surface);overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:10px 16px;font:500 11px/1.2 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted);border-bottom:1px solid var(--line-strong);white-space:nowrap}
+th.r{text-align:right}
+td{padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:var(--bg)}
+td.mono{font-size:12.5px}
+.dim{color:var(--muted)}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.mini{height:28px;padding:0 10px;background:transparent;border:1px solid var(--line-strong);border-radius:var(--r);
+  font:500 12px var(--sans);color:var(--muted);transition:color var(--t),border-color var(--t),background var(--t)}
+.mini:hover{color:var(--fg);border-color:var(--fg)}
+.mini.bad:hover{color:var(--bad);border-color:var(--bad)}
+.empty{padding:40px 16px;text-align:center;color:var(--muted);font-size:13px}
+
+.toast{position:fixed;right:24px;bottom:24px;background:var(--ink);color:var(--ink-fg);padding:10px 14px;
+  border-radius:var(--r);font:500 12.5px var(--mono);opacity:0;transform:translateY(8px);pointer-events:none;
+  transition:opacity var(--t) var(--ease),transform var(--t) var(--ease);z-index:50}
+.toast.on{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua tới nội dung</a>
+
+<header class="top">
+  <div class="brand">CKEY<span>/console</span></div>
+  <div class="status" id="statusPill" role="status"><i aria-hidden="true"></i><span id="statusText">idle</span></div>
+  <span class="sp"></span>
+  <a class="link" href="/api/logs" target="_blank" rel="noopener">log.html</a>
+  <span class="net">region <b id="region">—</b> · ip <b id="ip">—</b></span>
+</header>
+
+<div class="ruler" aria-label="Tiến độ">
+  <span class="label">Tiến độ</span>
+  <div class="track" id="ruler" role="progressbar" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div class="fill" id="rulerFill"></div></div>
+  <span class="num" id="rulerNum">0 / 0</span>
+</div>
+
+<main id="main" class="layout">
+  <aside class="rail" aria-labelledby="runH">
+    <h2 id="runH">Batch run</h2>
+    <div class="row2">
+      <div class="field">
+        <label for="count">Số acc</label>
+        <input id="count" type="number" min="1" value="5">
+      </div>
+      <div class="field">
+        <label for="concurrent">Song song</label>
+        <input id="concurrent" type="number" min="1" value="2">
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="perIp">Acc / IP</label>
+        <input id="perIp" type="number" min="1" value="3" aria-describedby="perIpHint">
+      </div>
+      <div class="field">
+        <label for="tsTimeout">Turnstile (s)</label>
+        <input id="tsTimeout" type="number" min="20" value="45">
+      </div>
+    </div>
+    <span class="hint dim" id="perIpHint" style="font-size:12px;margin-top:-10px">Hết số acc/IP thì xoay VPN region.</span>
+    <div class="field" id="headlessSwitch">
+      <span class="label" id="headlessL">Headless</span>
+      <button type="button" class="toggle" id="headlessBtn" aria-pressed="true" aria-labelledby="headlessL">
+        <span class="box" aria-hidden="true"></span><span id="headlessLabel" class="state">Bật</span>
+      </button>
+    </div>
+    <div class="actions">
+      <button class="btn btn-primary" id="startBtn" type="button">Bắt đầu</button>
+      <button class="btn btn-secondary" id="stopBtn" type="button" disabled>Dừng</button>
+      <button class="btn btn-text" id="keyBtn" type="button">Tạo key cho session hiện tại</button>
+    </div>
+  </aside>
+
+  <div class="content">
+    <div class="ledger" aria-live="polite">
+      <div class="stat"><span class="label">Đã tạo</span><span class="v" id="sCreated">0</span></div>
+      <div class="stat"><span class="label">Key</span><span class="v" id="sKeys">0</span></div>
+      <div class="stat bad" id="statErr"><span class="label">Lỗi</span><span class="v" id="sErrors">0</span></div>
+      <div class="stat"><span class="label">Đang chạy</span><span class="v" id="sWorkers">0</span></div>
+    </div>
+
+    <div class="tabs" role="tablist" aria-label="Bảng">
+      <button class="tab" role="tab" id="tab-console" aria-controls="panel-console" aria-selected="true" data-panel="console">Console</button>
+      <button class="tab" role="tab" id="tab-accounts" aria-controls="panel-accounts" aria-selected="false" data-panel="accounts">Tài khoản<span class="n" id="nAcc">0</span></button>
+      <button class="tab" role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="false" data-panel="keys">API Keys<span class="n" id="nKeys">0</span></button>
+    </div>
+
+    <section class="panel on" id="panel-console" role="tabpanel" aria-labelledby="tab-console">
+      <div class="console" id="console" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+    </section>
+
+    <section class="panel" id="panel-accounts" role="tabpanel" aria-labelledby="tab-accounts">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Email</th><th>Username</th><th>Password</th><th>Created</th><th></th></tr></thead>
+          <tbody id="accountsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-keys" role="tabpanel" aria-labelledby="tab-keys">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Key</th><th>Email</th><th class="r">Thao tác</th></tr></thead>
+          <tbody id="keysBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const state = { headless: true, running: false };
+
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1600); }
+
+function copy(text){ navigator.clipboard?.writeText(text).then(()=>toast('Đã copy'),()=>toast('Copy lỗi')); }
+
+function clsFor(line){
+  const s = line.slice(9);
+  if (/\[\s*(reg|batch)\]\s*OK|account created|key=/.test(line)) return 'ok';
+  if (/error|failed|rejected|timeout|not solved|refused|không|ERR/i.test(s)) return 'bad';
+  if (/rotate|not ready|waiting|click turnstile|stop requested/i.test(s)) return 'warn';
+  if (/\[(web|vpn)\]/.test(line)) return 't';
+  return '';
+}
+
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+function pushLog(line){
+  const box=$('#console');
+  const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 24;
+  const div=document.createElement('div');
+  div.className='ln '+clsFor(line);
+  const i=line.indexOf(' ');
+  div.innerHTML='<span class="ts">'+esc(line.slice(0,i))+'</span><span class="tx">'+esc(line.slice(i+1))+'</span>';
+  box.appendChild(div);
+  while(box.childElementCount>600) box.removeChild(box.firstChild);
+  if(atBottom) box.scrollTop=box.scrollHeight;
+}
+
+function renderRuler(b){
+  const target=+b.target||0, done=+b.created||0;
+  const track=$('#ruler');
+  track.style.setProperty('--n', Math.max(target,1));
+  track.style.setProperty('--m', Math.max(target,1));
+  $('#rulerFill').style.width = target ? Math.min(100, done/target*100)+'%' : '0';
+  track.setAttribute('aria-valuemax', target);
+  track.setAttribute('aria-valuenow', done);
+  $('#rulerNum').textContent = done+' / '+target;
+}
+
+function renderBatch(b){
+  state.running=!!b.running;
+  $('#statusPill').classList.toggle('run',state.running);
+  $('#statusText').textContent=state.running?'running':'idle';
+  $('#region').textContent=b.region||'—';
+  $('#ip').textContent=b.ip||'—';
+  $('#sCreated').textContent=b.created||0;
+  $('#sKeys').textContent=b.keys||0;
+  $('#sErrors').textContent=b.errors||0;
+  $('#statErr').classList.toggle('nz',(b.errors||0)>0);
+  $('#sWorkers').textContent=b.workers||0;
+  $('#startBtn').disabled=state.running;
+  $('#stopBtn').disabled=!state.running;
+  renderRuler(b);
+}
+
+function renderAccounts(list){
+  $('#nAcc').textContent=list.length;
+  const tb=$('#accountsBody');
+  if(!list.length){ tb.innerHTML='<tr><td colspan="5"><div class="empty">Chưa có tài khoản nào.</div></td></tr>'; return; }
+  tb.innerHTML=list.slice().reverse().map(a=>`
+    <tr>
+      <td class="mono">${esc(a.email)}</td>
+      <td class="mono">${esc(a.username)}</td>
+      <td class="mono dim" data-pw="${esc(a.password)}">••••••••</td>
+      <td class="dim mono">${esc(a.created||'—')}</td>
+      <td><div class="acts"><button class="mini" data-copy="${esc(a.password)}">Copy pass</button></div></td>
+    </tr>`).join('');
+}
+
+function renderKeys(list){
+  $('#nKeys').textContent=list.length;
+  const tb=$('#keysBody');
+  if(!list.length){ tb.innerHTML='<tr><td colspan="3"><div class="empty">Chưa có key nào.</div></td></tr>'; return; }
+  tb.innerHTML=list.slice().reverse().map(k=>`
+    <tr>
+      <td class="mono" id="k${k.idx}">${esc(k.key)}</td>
+      <td class="mono dim">${esc(k.email)}</td>
+      <td><div class="acts">
+        <button class="mini" data-reveal="${k.idx}">Hiện</button>
+        <button class="mini" data-copykey="${k.idx}">Copy</button>
+        <button class="mini bad" data-del="${k.idx}">Xoá</button>
+      </div></td>
+    </tr>`).join('');
+}
+
+async function refresh(){
+  try{
+    const r=await fetch('/api/state'); const d=await r.json();
+    renderBatch(d.batch); renderAccounts(d.accounts); renderKeys(d.keys);
+  }catch(e){}
+}
+
+async function start(){
+  const body={
+    count:+$('#count').value||1,
+    concurrent:+$('#concurrent').value||1,
+    accs_per_ip:+$('#perIp').value||1,
+    headless:state.headless,
+    ts_timeout:+$('#tsTimeout').value||45
+  };
+  const r=await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(r.status===409) toast('Đang chạy rồi');
+}
+async function stop(){ await fetch('/api/stop',{method:'POST'}); toast('Đã yêu cầu dừng'); }
+
+document.addEventListener('click', async e=>{
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.copy) copy(t.dataset.copy);
+  if(t.dataset.copykey){ const r=await fetch('/api/keys/reveal?idx='+t.dataset.copykey); const d=await r.json(); if(d.key) copy(d.key); }
+  if(t.dataset.reveal){ const r=await fetch('/api/keys/reveal?idx='+t.dataset.reveal); const d=await r.json();
+    if(d.key){ const cell=$('#k'+t.dataset.reveal); if(cell){ cell.dataset.full=d.key;
+      const on = t.textContent.trim()==='Hiện';
+      cell.textContent = on ? d.key : (d.key.slice(0,7)+'...'+d.key.slice(-4));
+      t.textContent = on ? 'Ẩn' : 'Hiện'; } } }
+  if(t.dataset.del){ if(!confirm('Xoá key này khỏi keys.txt?')) return;
+    await fetch('/api/keys/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idx:+t.dataset.del})});
+    refresh(); }
+});
+
+$('#headlessBtn').addEventListener('click',()=>{
+  state.headless=!state.headless;
+  $('#headlessBtn').setAttribute('aria-pressed',String(state.headless));
+  $('#headlessLabel').textContent=state.headless?'Bật':'Tắt';
+});
+$('#startBtn').addEventListener('click',start);
+$('#stopBtn').addEventListener('click',stop);
+$('#keyBtn').addEventListener('click',async()=>{ await fetch('/api/key',{method:'POST'}); toast('Đang tạo key…'); });
+
+const tabs=[...document.querySelectorAll('.tab')];
+function selectTab(tab){
+  tabs.forEach(t=>{ t.setAttribute('aria-selected',String(t===tab)); t.tabIndex=t===tab?0:-1; });
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  $('#panel-'+tab.dataset.panel).classList.add('on');
+}
+tabs.forEach((tab,i)=>{
+  tab.addEventListener('click',()=>selectTab(tab));
+  tab.addEventListener('keydown',e=>{
+    const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0; if(!d) return;
+    const n=tabs[(i+d+tabs.length)%tabs.length]; n.focus(); selectTab(n);
+  });
+});
+selectTab(tabs[0]);
+
+const es=new EventSource('/api/stream');
+es.onmessage=ev=>{ try{ const d=JSON.parse(ev.data); if(typeof d==='string'){ pushLog(d); refresh();} }catch(e){} };
+
+refresh(); setInterval(refresh,4000);
+</script>
+</body>
+</html>
